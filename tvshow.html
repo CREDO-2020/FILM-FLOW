@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Film Flow - TV Shows</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="stylesheet" href="main.css">
+<style>
+/* Same CSS as previous pages */
+body { margin:0; font-family: Arial, sans-serif; background:#0d0d0d; color:#fff; }
+header { background:#141414; padding:1rem 2rem; display:flex; justify-content:space-between; align-items:center; }
+header nav a { color:#fff; margin:0 10px; text-decoration:none; cursor:pointer; }
+.search-bar { margin:1rem 2rem; text-align:center; }
+.search-bar input { width:60%; padding:10px; font-size:1rem; border-radius:5px; border:none; }
+.movies { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:1rem; padding:2rem; }
+.movie-card { background:#1c1c1c; border-radius:8px; overflow:hidden; cursor:pointer; transition: transform 0.3s; }
+.movie-card:hover { transform:scale(1.05); }
+.movie-card img { width:100%; display:block; }
+.movie-card h3 { padding:0.5rem; font-size:1rem; }
+.popup { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); display:none; justify-content:center; align-items:flex-start; overflow-y:auto; z-index:999; }
+.popup-content { background:#1c1c1c; padding:20px; border-radius:10px; max-width:800px; width:90%; margin:50px auto; text-align:center; position:relative; }
+.popup-buttons { margin-top:15px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
+.btn { background:red; color:#fff; border:none; padding:8px 12px; border-radius:5px; cursor:pointer; font-size:0.9rem; }
+.btn:hover { background:darkred; }
+.trailer-container { margin-top:15px; position:relative; padding-bottom:56.25%; height:0; }
+.trailer-container iframe { position:absolute; top:0; left:0; width:100%; height:100%; border:none; border-radius:10px; }
+.close-popup { position:absolute; top:10px; right:10px; background:red; border:none; color:white; padding:5px 10px; border-radius:5px; cursor:pointer; }
+footer { background:#141414; padding:20px; text-align:center; color:#aaa; margin-top:40px; }
+footer a { color:red; text-decoration:none; }
+footer a:hover { text-decoration:underline; }
+#search-results-title { margin:20px 2rem 0; font-size:1.5rem; }
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:18px;">
+    <img src="logo.png" alt="Logo" style="height:48px;width:48px;border-radius:50%;box-shadow:0 2px 8px rgba(0,0,0,0.15);background:#fff;object-fit:cover;">
+    <h2 style="margin:0; margin-left:8px; font-size:2rem; font-weight:700; letter-spacing:1px; color:#fff; text-shadow:0 2px 8px rgba(0,0,0,0.2);">Film Flow</h2>
+  </div>
+  <nav>
+    <a href="index.html" target="_blank">Trending</a>
+    <a href="popular.html" target="_blank">Popular</a>
+    <a href="top_rated.html" target="_blank">Top Rated</a>
+    <a href="now_playing.html" target="_blank">Now Playing</a>
+    <a href="tv_shows.html" target="_blank">TV Shows</a>
+  </nav>
+</header>
+<div class="search-bar">
+  <input type="text" id="searchInput" placeholder="Search for a TV show..." onkeyup="searchShows(event)">
+</div>
+
+<h2 id="search-results-title" style="display:none;">Search Results</h2>
+<section class="movies" id="search-results" style="display:none;"></section>
+
+<section class="movies" id="show-container"></section>
+
+<div class="popup" id="popup">
+  <div class="popup-content" id="popup-content"></div>
+</div>
+
+<footer>
+<p>Film Flow</p>
+<p>Powered by <a href="https://www.themoviedb.org/" target="_blank">TMDB API</a> & <a href="https://vidapi.xyz" target="_blank">VidAPI</a></p>
+</footer>
+
+<script>
+const API_KEY = "b43195328cdb962b2bee998fd8255f49";
+const BASE_URL = "https://api.themoviedb.org/3";
+const IMG_PATH = "https://image.tmdb.org/t/p/w500";
+const container = document.getElementById("show-container");
+const searchResults = document.getElementById("search-results");
+const searchTitle = document.getElementById("search-results-title");
+const popup = document.getElementById("popup");
+const popupContent = document.getElementById("popup-content");
+
+const archiveMap = { 1399: "game_of_thrones_720p" };
+
+// Load TV Shows
+async function getShows() {
+  const res = await fetch(`${BASE_URL}/tv/popular?api_key=${API_KEY}`);
+  const data = await res.json();
+  displayShows(data.results);
+}
+
+function displayShows(shows, parent = container) {
+  parent.innerHTML = "";
+  shows.forEach(show => {
+    const div = document.createElement("div");
+    div.classList.add("movie-card");
+    div.innerHTML = `<img src="${IMG_PATH + show.poster_path}" alt="${show.name}"><h3>${show.name}</h3>`;
+    div.onclick = () => showPopup(show.id, show.name, true);
+    parent.appendChild(div);
+  });
+}
+
+async function searchShows(event) {
+  if(event.key === "Enter") {
+    const query = document.getElementById("searchInput").value;
+    if(query) {
+      const res = await fetch(`${BASE_URL}/search/tv?api_key=${API_KEY}&query=${query}`);
+      const data = await res.json();
+      displayShows(data.results, searchResults);
+      searchResults.style.display = "grid";
+      searchTitle.style.display = "block";
+      window.scrollTo({ top: searchResults.offsetTop - 20, behavior: "smooth" });
+    }
+  }
+}
+
+async function showPopup(id, title, isTV = false) {
+  popup.style.display = "flex";
+  let trailerKey = null;
+  const endpoint = isTV ? "tv" : "movie";
+  const videoRes = await fetch(`${BASE_URL}/${endpoint}/${id}/videos?api_key=${API_KEY}`);
+  const videoData = await videoRes.json();
+  const trailer = videoData.results.find(v => v.type === "Trailer" && v.site === "YouTube");
+  if(trailer) trailerKey = trailer.key;
+
+  popupContent.innerHTML = `
+    <button class="close-popup" onclick="closePopup()">X</button>
+    <h2>${title}</h2>
+    <div class="popup-buttons">
+      ${trailerKey ? `<button class="btn" onclick="playTrailer('${trailerKey}')">Watch Trailer</button>` : ""}
+      <button class="btn" onclick="playMovie('${id}')">Watch Full Show</button>
+      <button class="btn" onclick="downloadMovie(${id})">Download</button>
+    </div>
+    <div class="trailer-container" id="trailer-container"></div>
+  `;
+}
+
+function playTrailer(key) { document.getElementById("trailer-container").innerHTML = `<iframe src="https://www.youtube.com/embed/${key}?autoplay=1" allowfullscreen></iframe>`; }
+function playMovie(id) { document.getElementById("trailer-container").innerHTML = `<iframe src="https://vidapi.xyz/embedmulti/movie/${id}" allowfullscreen></iframe>`; }
+
+async function downloadMovie(id) {
+  const itemName = archiveMap[id];
+  if(!itemName) return alert("No download available.");
+  try { const res = await fetch(`https://archive.org/metadata/${itemName}`);
+    const data = await res.json();
+    const mp4File = data.files.find(f => f.name.endsWith(".mp4"));
+    if(mp4File) window.open(`https://${data.d1}.us.archive.org${data.dir}/${mp4File.name}`, "_blank");
+    else alert("No MP4 file found.");
+  } catch { alert("Error fetching download link."); }
+}
+
+function closePopup() { popup.style.display = "none"; popupContent.innerHTML = ""; }
+
+getShows();
+</script>
+</body>
+</html>
